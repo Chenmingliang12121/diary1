@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>我的TXT日记本</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+      background: #f4f4f5;
+      color: #222;
+    }
+
+    .app {
+      max-width: 1000px;
+      margin: 0 auto;
+      padding: 20px;
+      min-height: 100vh;
+    }
+
+    .header {
+      background: #ffffff;
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 16px;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.06);
+    }
+
+    h1 {
+      margin: 0 0 10px;
+      font-size: 28px;
+    }
+
+    .desc {
+      color: #666;
+      font-size: 14px;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    button,
+    label.file-btn {
+      border: none;
+      background: #2563eb;
+      color: white;
+      padding: 10px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+
+    button:hover,
+    label.file-btn:hover {
+      background: #1d4ed8;
+    }
+
+    .danger {
+      background: #dc2626;
+    }
+
+    .danger:hover {
+      background: #b91c1c;
+    }
+
+    .secondary {
+      background: #52525b;
+    }
+
+    .secondary:hover {
+      background: #3f3f46;
+    }
+
+    input[type="file"] {
+      display: none;
+    }
+
+    .main {
+      background: #ffffff;
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.06);
+    }
+
+    .title-input {
+      width: 100%;
+      padding: 14px;
+      border: 1px solid #ddd;
+      border-radius: 12px;
+      font-size: 18px;
+      margin-bottom: 14px;
+      outline: none;
+    }
+
+    .title-input:focus {
+      border-color: #2563eb;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 520px;
+      resize: vertical;
+      padding: 16px;
+      border: 1px solid #ddd;
+      border-radius: 12px;
+      font-size: 16px;
+      line-height: 1.8;
+      outline: none;
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    }
+
+    textarea:focus {
+      border-color: #2563eb;
+    }
+
+    .status {
+      margin-top: 12px;
+      color: #666;
+      font-size: 14px;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .footer {
+      margin-top: 14px;
+      color: #999;
+      font-size: 13px;
+      text-align: center;
+    }
+
+    @media (max-width: 600px) {
+      .app {
+        padding: 12px;
+      }
+
+      h1 {
+        font-size: 24px;
+      }
+
+      textarea {
+        min-height: 460px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="app">
+    <div class="header">
+      <h1>我的TXT日记本</h1>
+      <div class="desc">
+        可以写笔记、日记、想法。内容会自动保存在当前浏览器中，建议定期导出 TXT 备份。
+      </div>
+
+      <div class="toolbar">
+        <button onclick="newToday()">新建今日日记</button>
+        <button onclick="saveNow()">手动保存</button>
+        <button onclick="downloadTxt()">导出 TXT</button>
+
+        <label class="file-btn">
+          导入 TXT
+          <input type="file" accept=".txt,text/plain" onchange="importTxt(event)" />
+        </label>
+
+        <button class="secondary" onclick="copyAll()">复制全文</button>
+        <button class="danger" onclick="clearAll()">清空</button>
+      </div>
+    </div>
+
+    <div class="main">
+      <input id="title" class="title-input" placeholder="标题，例如：2026-06-26 日记" />
+
+      <textarea id="content" placeholder="在这里写你的笔记或日记...
+
+例如：
+
+2026-06-26
+
+今天做了什么：
+1.
+2.
+3.
+
+想法：
+"></textarea>
+
+      <div class="status">
+        <span id="saveStatus">尚未保存</span>
+        <span id="countStatus">0 字</span>
+      </div>
+    </div>
+
+    <div class="footer">
+      数据保存在本机浏览器 localStorage 中。重要内容请定期导出 TXT。
+    </div>
+  </div>
+
+  <script>
+    const titleEl = document.getElementById("title");
+    const contentEl = document.getElementById("content");
+    const saveStatusEl = document.getElementById("saveStatus");
+    const countStatusEl = document.getElementById("countStatus");
+
+    const STORAGE_KEY = "my_txt_diary_data";
+
+    function formatDate(date = new Date()) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, "0");
+      const d = String(date.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    function formatTime(date = new Date()) {
+      return date.toLocaleString();
+    }
+
+    function loadData() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+
+      if (raw) {
+        try {
+          const data = JSON.parse(raw);
+          titleEl.value = data.title || "";
+          contentEl.value = data.content || "";
+        } catch (e) {
+          console.error(e);
+        }
+      } else {
+        titleEl.value = `${formatDate()} 日记`;
+      }
+
+      updateCount();
+    }
+
+    function saveNow() {
+      const data = {
+        title: titleEl.value,
+        content: contentEl.value,
+        updatedAt: new Date().toISOString()
+      };
+
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      saveStatusEl.innerText = "已保存：" + formatTime();
+      updateCount();
+    }
+
+    let saveTimer = null;
+
+    function autoSave() {
+      clearTimeout(saveTimer);
+      saveStatusEl.innerText = "正在输入，等待自动保存...";
+      saveTimer = setTimeout(saveNow, 600);
+    }
+
+    function updateCount() {
+      const text = contentEl.value || "";
+      countStatusEl.innerText = `${text.length} 字`;
+    }
+
+    function newToday() {
+      const today = formatDate();
+
+      const ok = confirm("是否新建今日日记？当前内容会被保留在导出的 TXT 中，但页面内容会被替换。建议先导出备份。");
+
+      if (!ok) return;
+
+      titleEl.value = `${today} 日记`;
+      contentEl.value =
+`${today}
+
+今天做了什么：
+1.
+2.
+3.
+
+心情：
+
+想法：
+
+明天计划：
+1.
+2.
+3.
+`;
+
+      saveNow();
+    }
+
+    function downloadTxt() {
+      const title = titleEl.value.trim() || "我的日记";
+      const content = contentEl.value || "";
+      const fullText = `${title}\n\n${content}`;
+
+      const blob = new Blob([fullText], {
+        type: "text/plain;charset=utf-8"
+      });
+
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `${title.replace(/[\\/:*?"<>|]/g, "_")}.txt`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(a.href);
+    }
+
+    function importTxt(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+
+      reader.onload = function(e) {
+        const text = e.target.result || "";
+
+        const ok = confirm("导入 TXT 会覆盖当前正文内容，是否继续？");
+
+        if (!ok) return;
+
+        titleEl.value = file.name.replace(/\.txt$/i, "");
+        contentEl.value = text;
+        saveNow();
+      };
+
+      reader.readAsText(file, "utf-8");
+      event.target.value = "";
+    }
+
+    async function copyAll() {
+      const title = titleEl.value.trim();
+      const content = contentEl.value;
+      const text = `${title}\n\n${content}`;
+
+      try {
+        await navigator.clipboard.writeText(text);
+        alert("已复制全文");
+      } catch (e) {
+        alert("复制失败，请手动选择复制");
+      }
+    }
+
+    function clearAll() {
+      const ok = confirm("确定清空当前内容吗？建议先导出 TXT 备份。");
+
+      if (!ok) return;
+
+      titleEl.value = "";
+      contentEl.value = "";
+      saveNow();
+    }
+
+    titleEl.addEventListener("input", autoSave);
+    contentEl.addEventListener("input", function() {
+      updateCount();
+      autoSave();
+    });
+
+    loadData();
+  </script>
+</body>
+</html>
